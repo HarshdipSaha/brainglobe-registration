@@ -253,7 +253,9 @@ class AdjustMovingImageView(QWidget):
         self.layout().addRow(self.scale_moving_image_button)
         self.layout().addRow(self.reset_moving_image_button)
 
-        self.set_is_3d(False)
+        # Widgets for atlas rotation / automatic slice detection. These only
+        # apply to 2D moving images and are hidden for 3D samples.
+        self._atlas_rotation_widgets: list = []
 
         automate_slice_label = QLabel(
             "Automatically choose atlas slice "
@@ -262,10 +264,12 @@ class AdjustMovingImageView(QWidget):
         )
         automate_slice_label.setWordWrap(True)
         self.layout().addRow(automate_slice_label)
+        self._atlas_rotation_widgets.append(automate_slice_label)
         if auto_slice_callback is not None:
             self.auto_slice_button = QPushButton("Automatic Slice Detection")
             self.auto_slice_button.clicked.connect(auto_slice_callback)
             self.layout().addRow(self.auto_slice_button)
+            self._atlas_rotation_widgets.append(self.auto_slice_button)
 
         # Progress bar wrapper to reserve height
         self.progress_bar_container = QWidget(self)
@@ -280,9 +284,10 @@ class AdjustMovingImageView(QWidget):
         self.layout().addRow(self.progress_bar_container)
         self.progress_bar.setVisible(False)
 
-        self.layout().addRow(
-            QLabel("Manually refine the atlas pitch and yaw: ")
+        self.manual_rotation_label = QLabel(
+            "Manually refine the atlas pitch and yaw: "
         )
+        self.layout().addRow(self.manual_rotation_label)
 
         # Create horizontal layouts for slider + spinbox pairs
         pitch_layout = QHBoxLayout()
@@ -291,7 +296,8 @@ class AdjustMovingImageView(QWidget):
         pitch_layout.addWidget(self.pitch_spinbox)
         pitch_container = QWidget(self)
         pitch_container.setLayout(pitch_layout)
-        self.layout().addRow(QLabel("Pitch:"))
+        pitch_label = QLabel("Pitch:")
+        self.layout().addRow(pitch_label)
         self.layout().addRow(pitch_container)
 
         yaw_layout = QHBoxLayout()
@@ -300,7 +306,8 @@ class AdjustMovingImageView(QWidget):
         yaw_layout.addWidget(self.yaw_spinbox)
         yaw_container = QWidget(self)
         yaw_container.setLayout(yaw_layout)
-        self.layout().addRow(QLabel("Yaw:"))
+        yaw_label = QLabel("Yaw:")
+        self.layout().addRow(yaw_label)
         self.layout().addRow(yaw_container)
 
         roll_layout = QHBoxLayout()
@@ -309,7 +316,8 @@ class AdjustMovingImageView(QWidget):
         roll_layout.addWidget(self.roll_spinbox)
         roll_container = QWidget(self)
         roll_container.setLayout(roll_layout)
-        self.layout().addRow(QLabel("Roll:"))
+        roll_label = QLabel("Roll:")
+        self.layout().addRow(roll_label)
         self.layout().addRow(roll_container)
 
         # Interpolation order dropdown (0=Nearest, 1=Linear)
@@ -322,20 +330,45 @@ class AdjustMovingImageView(QWidget):
         self.interpolation_order_dropdown.currentIndexChanged.connect(
             self._on_interpolation_order_changed
         )
+        self.interpolation_label = QLabel("Interpolation:")
         self.layout().addRow(
-            "Interpolation:", self.interpolation_order_dropdown
+            self.interpolation_label, self.interpolation_order_dropdown
         )
 
         self.layout().addRow(self.reset_atlas_button)
 
+        self._atlas_rotation_widgets.extend(
+            [
+                self.manual_rotation_label,
+                pitch_label,
+                pitch_container,
+                yaw_label,
+                yaw_container,
+                roll_label,
+                roll_container,
+                self.interpolation_label,
+                self.interpolation_order_dropdown,
+                self.reset_atlas_button,
+            ]
+        )
+
+        self.set_is_3d(False)
+
     def set_is_3d(self, is_3d: bool):
         """
-        Show / hide Z pixel size and orientation based on data dimensionality.
+        Show / hide controls based on data dimensionality.
+
+        Z pixel size and orientation are only shown for 3D moving images.
+        Atlas rotation and automatic slice detection are only shown for
+        2D moving images.
         """
         self.z_row_label.setVisible(is_3d)
         self.adjust_moving_image_pixel_size_z.setVisible(is_3d)
         self.orientation_row_label.setVisible(is_3d)
         self.data_orientation_field.setVisible(is_3d)
+
+        for widget in self._atlas_rotation_widgets:
+            widget.setVisible(not is_3d)
 
     def _on_scale_image_button_click(self):
         """

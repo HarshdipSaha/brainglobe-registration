@@ -476,6 +476,42 @@ def test_multiple_rotations_reuse_sampled_layers(
     assert first_ann_layer is second_ann_layer
 
 
+def test_on_adjust_atlas_rotation_ignored_for_3d_moving_image(
+    registration_widget_with_example_atlas,
+):
+    reg_widget = registration_widget_with_example_atlas
+    reg_widget._on_sample_dropdown_index_changed(
+        reg_widget._sample_images.index("moving_image_3d")
+    )
+
+    reg_widget._on_adjust_atlas_rotation(10, 5, 3)
+
+    assert reg_widget._plane_sampling_active is False
+    assert reg_widget._sampled_reference_layer is None
+    assert np.allclose(reg_widget._atlas_transform_matrix, np.eye(3))
+
+
+def test_switching_to_3d_moving_image_resets_atlas_rotation(
+    registration_widget_with_example_atlas,
+):
+    reg_widget = registration_widget_with_example_atlas
+    adjust_widget = reg_widget.adjust_moving_image_widget
+    adjust_widget.set_rotation_values(10, 5, 3)
+    reg_widget._on_adjust_atlas_rotation(10, 5, 3)
+    assert reg_widget._plane_sampling_active is True
+
+    reg_widget._on_sample_dropdown_index_changed(
+        reg_widget._sample_images.index("moving_image_3d")
+    )
+
+    assert reg_widget._plane_sampling_active is False
+    assert reg_widget._sampled_reference_layer is None
+    assert np.allclose(reg_widget._atlas_transform_matrix, np.eye(3))
+    assert adjust_widget.adjust_atlas_pitch.value() == 0
+    assert adjust_widget.adjust_atlas_yaw.value() == 0
+    assert adjust_widget.adjust_atlas_roll.value() == 0
+
+
 def test_on_atlas_reset_no_atlas(registration_widget, mocker):
     mocked_show_error = mocker.patch(
         "brainglobe_registration.registration_widget.show_error"

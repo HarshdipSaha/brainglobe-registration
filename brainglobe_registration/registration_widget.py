@@ -317,6 +317,11 @@ class RegistrationWidget(QScrollArea):
         is_3d = self._moving_image.ndim == 3
         self.adjust_moving_image_widget.set_is_3d(is_3d)
 
+        # Atlas rotation is only supported for 2D moving images. If the
+        # user switches to a 3D sample while the atlas is rotated, reset it.
+        if is_3d and self._plane_sampling_active:
+            self.adjust_moving_image_widget._on_atlas_reset()
+
     def _connect_events(self):
         @self._viewer.layers.events.removed.connect
         def _on_layer_deleted(event: Event):
@@ -1199,6 +1204,10 @@ class RegistrationWidget(QScrollArea):
         self.moving_anatomical_space = None
 
     def _on_adjust_atlas_rotation(self, pitch: float, yaw: float, roll: float):
+        if self._moving_image is not None and self._moving_image.ndim == 3:
+            # Atlas rotation is only supported for 2D moving images
+            return
+
         if not (
             self._atlas
             and self._atlas_data_layer

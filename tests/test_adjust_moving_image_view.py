@@ -162,6 +162,25 @@ def test_set_is_3d_visibility(qtbot, is_3d):
     assert widget.data_orientation_field.isVisible() == is_3d
     assert widget.orientation_row_label.isVisible() == is_3d
 
+    # Atlas rotation controls are only shown for 2D moving images
+    assert widget.adjust_atlas_pitch.isVisible() == (not is_3d)
+    assert widget.adjust_atlas_yaw.isVisible() == (not is_3d)
+    assert widget.adjust_atlas_roll.isVisible() == (not is_3d)
+    assert widget.pitch_spinbox.isVisible() == (not is_3d)
+    assert widget.interpolation_order_dropdown.isVisible() == (not is_3d)
+    assert widget.reset_atlas_button.isVisible() == (not is_3d)
+
+
+@pytest.mark.parametrize("is_3d", [True, False])
+def test_set_is_3d_hides_auto_slice_button(qtbot, is_3d):
+    widget = AdjustMovingImageView(auto_slice_callback=lambda: None)
+    qtbot.addWidget(widget)
+    widget.show()
+
+    widget.set_is_3d(is_3d)
+
+    assert widget.auto_slice_button.isVisible() == (not is_3d)
+
 
 def test_set_rotation_values(qtbot, adjust_moving_image_view):
     """Test programmatic setting of rotation slider and spinbox values."""
