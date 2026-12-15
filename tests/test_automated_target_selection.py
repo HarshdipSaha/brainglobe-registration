@@ -15,6 +15,9 @@ from brainglobe_registration.utils.transforms import (
     scale_moving_image,
 )
 
+# Allen atlas version used for tests (expected outputs were made with it)
+ALLEN_ATLAS_VERSION = "3.0"
+
 ROLL = 2.10
 YAW = -0.30
 PITCH = 1.20
@@ -24,8 +27,8 @@ SAMPLE_RES = [100.0, 100.0, 100.0]
 
 @pytest.fixture(scope="module")
 def atlas_and_sample():
-    atlas = BrainGlobeAtlas("allen_mouse_100um")
-    atlas_volume = atlas.reference
+    atlas = BrainGlobeAtlas("allen_mouse_100um", version=ALLEN_ATLAS_VERSION)
+    atlas_volume = atlas.template
     atlas_res = atlas.resolution
 
     inv_rotation, offset, output_shape_3d = compute_rotation_offset(

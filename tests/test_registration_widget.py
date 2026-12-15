@@ -362,12 +362,12 @@ def test_on_adjust_atlas_rotation(
     roll,
 ):
     reg_widget = registration_widget_with_example_atlas
-    atlas_shape = reg_widget._atlas.reference.shape
+    atlas_shape = reg_widget._atlas.template.shape
 
     reg_widget._on_adjust_atlas_rotation(pitch, yaw, roll)
 
     # Original atlas data should be unchanged
-    assert reg_widget._atlas.reference.shape == atlas_shape
+    assert reg_widget._atlas.template.shape == atlas_shape
 
     # Plane sampling should be active
     assert reg_widget._plane_sampling_active is True
@@ -406,7 +406,7 @@ def test_on_adjust_atlas_rotation_no_atlas(registration_widget, mocker):
 
 def test_on_atlas_reset(registration_widget_with_example_atlas):
     reg_widget = registration_widget_with_example_atlas
-    atlas_shape = reg_widget._atlas.reference.shape
+    atlas_shape = reg_widget._atlas.template.shape
     reg_widget._on_adjust_atlas_rotation(10, 10, 10)
 
     # Plane sampling should be active after rotation
@@ -424,11 +424,11 @@ def test_on_atlas_reset(registration_widget_with_example_atlas):
     assert reg_widget._atlas_annotations_layer.visible is True
 
     assert reg_widget._atlas_data_layer.data.shape == atlas_shape
-    assert reg_widget._atlas.reference.shape == atlas_shape
+    assert reg_widget._atlas.template.shape == atlas_shape
     assert reg_widget._atlas_annotations_layer.data.shape == atlas_shape
     assert (
         reg_widget._atlas_data_layer.data.dtype
-        == reg_widget._atlas.reference.dtype
+        == reg_widget._atlas.template.dtype
     )
     assert (
         reg_widget._atlas_annotations_layer.data.dtype

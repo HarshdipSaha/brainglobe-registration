@@ -231,7 +231,7 @@ def mask_atlas(atlas: BrainGlobeAtlas, mask: np.ndarray) -> np.ndarray:
         Reference image with the mask applied.
         Pixels outside the mask are set to zero.
     """
-    masked_reference = atlas.reference * mask
+    masked_reference = atlas.template * mask
     return masked_reference
 
 

@@ -398,11 +398,11 @@ class RegistrationWidget(QScrollArea):
 
         self._atlas = BrainGlobeAtlas(atlas_name)
         dask_reference = da.from_array(
-            self._atlas.reference,
+            self._atlas.template,
             chunks=(
                 1,
-                self._atlas.reference.shape[1],
-                self._atlas.reference.shape[2],
+                self._atlas.template.shape[1],
+                self._atlas.template.shape[2],
             ),
         )
         dask_annotations = da.from_array(
@@ -1188,7 +1188,7 @@ class RegistrationWidget(QScrollArea):
             ).astype(self._moving_image_data_backup.dtype)
 
         print(f"Original image shape: {self._moving_image_data_backup.shape}")
-        print(f"Atlas shape: {self._atlas.reference.shape}")
+        print(f"Atlas shape: {self._atlas.template.shape}")
 
         print(f"Scaled image shape: {self._moving_image.data.shape}")
         print("---")
@@ -1226,7 +1226,7 @@ class RegistrationWidget(QScrollArea):
         # Compute rotation parameters using the new API that fixes clipping
         # at extreme angles (e.g., 90° pitch)
         inv_rotation, offset, output_shape_3d = compute_rotation_offset(
-            roll, yaw, pitch, self._atlas.reference.shape
+            roll, yaw, pitch, self._atlas.template.shape
         )
 
         # Store for registration use
@@ -1243,7 +1243,7 @@ class RegistrationWidget(QScrollArea):
 
         # Sample 2D planes from the static atlas volumes
         sampled_ref = sample_plane(
-            self._atlas.reference,
+            self._atlas.template,
             z_index=float(current_z),
             inv_rotation=inv_rotation,
             offset=offset,
@@ -1325,7 +1325,7 @@ class RegistrationWidget(QScrollArea):
         self._last_sampled_z = current_z
 
         sampled_ref = sample_plane(
-            self._atlas.reference,
+            self._atlas.template,
             z_index=current_z,
             inv_rotation=self._plane_inv_rotation,
             offset=self._plane_offset,
@@ -1369,7 +1369,7 @@ class RegistrationWidget(QScrollArea):
 
         self._deactivate_plane_sampling()
 
-        self._atlas_data_layer.data = self._atlas.reference
+        self._atlas_data_layer.data = self._atlas.template
         self._atlas_data_layer.visible = True
         self._atlas_annotations_layer.data = self._atlas.annotation
         self._atlas_annotations_layer.visible = True
@@ -1429,7 +1429,7 @@ class RegistrationWidget(QScrollArea):
             return
 
         # Launch dialog
-        max_z = self._atlas.reference.shape[0] - 1
+        max_z = self._atlas.template.shape[0] - 1
         dialog = AutoSliceDialog(parent=self._widget, z_max_value=max_z)
 
         dialog.parameters_confirmed.connect(

@@ -11,6 +11,9 @@ from brainglobe_registration.utils.atlas import (
     restore_atlas_labels,
 )
 
+# Allen atlas version used for tests (expected outputs were made with it)
+ALLEN_ATLAS_VERSION = "3.0"
+
 
 def test_convert_atlas_labels_no_change():
     mock_annotations = np.arange(1024).reshape((32, 32))
@@ -53,7 +56,7 @@ def test_convert_atlas_labels():
 
 
 def test_calculate_areas(tmp_path):
-    atlas = BrainGlobeAtlas("allen_mouse_100um")
+    atlas = BrainGlobeAtlas("allen_mouse_100um", version=ALLEN_ATLAS_VERSION)
 
     mid_point = atlas.annotation.shape[0] // 2
     mock_annotations = atlas.annotation[mid_point, :, :]
@@ -91,7 +94,7 @@ def dummy_atlas(mocker):
     mock_instance = mock_atlas_class.return_value
 
     # Assign test data
-    mock_instance.reference = np.array(
+    mock_instance.template = np.array(
         [[100, 150, 200], [50, 0, 75], [25, 25, 25]], dtype=np.uint16
     )
 

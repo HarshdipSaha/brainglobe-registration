@@ -15,6 +15,9 @@ from brainglobe_registration.elastix.register import (
     transform_image,
 )
 
+# Allen atlas version used for tests (expected outputs were made with it)
+ALLEN_ATLAS_VERSION = "3.0"
+
 SLICE_NUMBER = 293
 
 
@@ -46,12 +49,14 @@ def compare_parameter_objects(param_obj1, param_obj2):
 
 @pytest.fixture(scope="module")
 def atlas(atlas_name="allen_mouse_25um"):
-    return BrainGlobeAtlas(atlas_name)
+    # Pin the atlas version so expected outputs stay valid when the Allen
+    # annotation is updated (3.1 subdivides regions such as CA1).
+    return BrainGlobeAtlas(atlas_name, version=ALLEN_ATLAS_VERSION)
 
 
 @pytest.fixture(scope="module")
 def atlas_reference(atlas, slice_number=SLICE_NUMBER):
-    return atlas.reference[slice_number, :, :]
+    return atlas.template[slice_number, :, :]
 
 
 @pytest.fixture(scope="module")
