@@ -3,7 +3,7 @@ name = "brainglobe-registration"
 authors = [{name = "Brainglobe Developers", email= "hello@brainglobe.info"}]
 description = "A napari plugin for registration to a  BrainGlobe atlas."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dynamic = ["version"]
 
 license = {text = "BSD-3-Clause"}
@@ -14,9 +14,9 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
     "License :: OSI Approved :: BSD License",
     "Topic :: Scientific/Engineering :: Image Processing",
@@ -59,13 +59,12 @@ dev = [
   "pytest-mock",
   "pytest-qt",
   "coverage",
-  "tox",
   "black",
   "mypy",
   "pre-commit",
   "ruff",
   "setuptools_scm",
-  "pyqt5"
+  "napari[all]>=0.4.18, !=0.6.0"
 ]
 
 [build-system]
@@ -84,14 +83,14 @@ include = ["brainglobe_registration*"]
 exclude = ["tests", "docs*"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=brainglobe_registration"
+addopts = "--cov=brainglobe_registration --cov-report=xml --color=yes -vv"
 testpaths = "tests"
 markers = [
     "slow: mark test as slow"
 ]
 
 [tool.black]
-target-version = ['py311', 'py312', 'py313']
+target-version = ['py312', 'py313', 'py314']
 skip-string-normalization = false
 line-length = 79
 
@@ -115,31 +114,3 @@ fix = true
 
 [tool.ruff.lint]
 select = ["I", "E", "F"]
-
-[tool.tox]
-legacy_tox_ini = """
-[tox]
-envlist = py{311,312,313}, napari-dev
-isolated_build = True
-
-[gh-actions]
-python =
-    3.11: py311
-    3.12: py312
-    3.13: py313
-
-[testenv]
-passenv =
-    CI
-    GITHUB_ACTIONS
-    DISPLAY
-    XAUTHORITY
-    NUMPY_EXPERIMENTAL_ARRAY_FUNCTION
-    PYVISTA_OFF_SCREEN
-extras =
-    dev
-commands =
-    pytest -v --color=yes --cov=brainglobe_registration --cov-report=xml
-deps =
-    napari-dev: git+https://github.com/napari/napari
-"""
