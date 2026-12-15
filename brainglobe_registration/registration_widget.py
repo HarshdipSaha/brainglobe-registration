@@ -23,7 +23,6 @@ from brainglobe_atlasapi.list_atlases import get_downloaded_atlases
 from brainglobe_space import AnatomicalSpace
 from brainglobe_utils.qtpy.logo import header_widget
 from dask_image.imread import imread as dask_imread
-from dask_image.ndinterp import affine_transform as dask_affine_transform
 from fancylog import fancylog
 from napari.qt.threading import (
     create_worker,
@@ -504,6 +503,7 @@ class RegistrationWidget(QScrollArea):
             np.uint16
         )
         self._atlas_2d_slice_index = int(self._viewer.dims.current_step[0])
+        using_sampled_plane = False
 
         if self._moving_image.data.ndim == 2:
             using_sampled_plane = (
@@ -691,19 +691,24 @@ class RegistrationWidget(QScrollArea):
         imwrite(registered_annotation_image_path, registered_annotation_image)
         hemispheres_image = self._atlas.hemispheres
 
-        if not np.allclose(self._atlas_transform_matrix, np.eye(3)):
-            hemispheres_image = dask_affine_transform(
-                self._atlas.hemispheres,
-                self._atlas_transform_matrix,
-                offset=self._atlas_offset,
-                order=0,
-                output_shape=self._atlas_data_layer.data.shape,
-            )
-
         if self._moving_image.ndim == 2:
-            hemispheres_image = hemispheres_image[
-                self._atlas_2d_slice_index, :, :
-            ]
+            if using_sampled_plane:
+                # Sample the hemispheres with the same plane geometry as the
+                # sampled reference / annotation layers so they line up.
+                hemispheres_image = sample_annotation_plane(
+                    self._atlas.hemispheres,
+                    z_index=float(self._atlas_2d_slice_index),
+                    inv_rotation=self._plane_inv_rotation,
+                    offset=self._plane_offset,
+                    output_shape=(
+                        self._plane_output_shape[1],
+                        self._plane_output_shape[2],
+                    ),
+                )
+            else:
+                hemispheres_image = hemispheres_image[
+                    self._atlas_2d_slice_index, :, :
+                ]
 
         if isinstance(hemispheres_image, da.Array):
             hemispheres_image = hemispheres_image.compute()

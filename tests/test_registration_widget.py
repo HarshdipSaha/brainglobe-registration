@@ -11,6 +11,9 @@ from brainglobe_registration.registration_widget import RegistrationWidget
 from brainglobe_registration.utils.logging import (
     StripANSIColorFilter,
 )
+from brainglobe_registration.utils.plane_sampling import (
+    sample_annotation_plane,
+)
 from brainglobe_registration.widgets.adjust_moving_image_view import (
     AdjustMovingImageView,
 )
@@ -785,6 +788,68 @@ def test_on_run_button_click_2d_uses_sampled_plane_when_active(
 
     np.testing.assert_array_equal(captured["atlas_image"], sampled_ref)
     assert captured["atlas_image"].dtype == np.float32
+
+
+def test_on_run_button_click_2d_rotated_hemispheres_match_sampled_plane(
+    registration_widget_with_example_atlas, mocker, tmp_path
+):
+    """Hemispheres for a rotated 2D slice use the same plane geometry as the
+    sampled annotation, so the two outputs line up."""
+    widget = registration_widget_with_example_atlas
+    widget._viewer.dims.set_current_step(0, 42)
+    widget._moving_image = widget._viewer.layers[0]
+    widget.output_directory = tmp_path
+    widget._on_adjust_atlas_rotation(30, 10, 5)
+
+    annotation_calls = []
+
+    def _transform_annotation_image(image, _):
+        annotation_calls.append(np.asarray(image))
+        return image
+
+    mocker.patch(
+        "brainglobe_registration.elastix.register.run_registration",
+        return_value=["params"],
+    )
+    mocker.patch(
+        "brainglobe_registration.elastix.register.transform_image",
+        side_effect=lambda image, _: image,
+    )
+    mocker.patch(
+        "brainglobe_registration.elastix.register.invert_transformation",
+        return_value=["inv-params"],
+    )
+    mocker.patch(
+        "brainglobe_registration.elastix.register.transform_annotation_image",
+        side_effect=_transform_annotation_image,
+    )
+    mocker.patch(
+        "brainglobe_registration.elastix.register.calculate_deformation_field",
+        side_effect=lambda image, _: np.zeros(
+            (*image.shape, 2), dtype=np.float32
+        ),
+    )
+    mocker.patch(
+        "brainglobe_registration.registration_widget.calculate_region_size"
+    )
+
+    widget.run_button.click()
+
+    annotation_image, hemispheres_image = annotation_calls
+    plane_shape = widget._sampled_annotations_layer.data.shape
+    assert annotation_image.shape == plane_shape
+    assert hemispheres_image.shape == plane_shape
+
+    expected = sample_annotation_plane(
+        widget._atlas.hemispheres,
+        z_index=42.0,
+        inv_rotation=widget._plane_inv_rotation,
+        offset=widget._plane_offset,
+        output_shape=plane_shape,
+    )
+    np.testing.assert_array_equal(hemispheres_image, expected)
+    # Hemisphere labels must be present wherever the annotation is
+    assert np.all(hemispheres_image[annotation_image > 0] > 0)
 
 
 def test_on_run_button_clicked_no_transform_selected(
