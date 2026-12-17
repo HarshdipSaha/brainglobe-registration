@@ -1288,6 +1288,8 @@ class RegistrationWidget(QScrollArea):
 
         if not self._plane_sampling_active:
             # First call: hide 3D layers and create sampled 2D layers.
+            # The sampled annotations keep the annotation layer's visibility.
+            annotations_visible = self._atlas_annotations_layer.visible
             self._atlas_data_layer.visible = False
             self._atlas_annotations_layer.visible = False
 
@@ -1301,7 +1303,7 @@ class RegistrationWidget(QScrollArea):
             self._sampled_annotations_layer = self._viewer.add_labels(
                 sampled_ann.astype(np.uint32),
                 name="Annotations (sampled plane)",
-                visible=False,
+                visible=annotations_visible,
             )
 
             # Connect dimension slider listener
@@ -1395,12 +1397,22 @@ class RegistrationWidget(QScrollArea):
             )
             return
 
+        # Keep the user's annotation visibility: while the atlas is rotated
+        # it is set on the sampled annotations layer, otherwise it is left
+        # as it is.
+        annotations_visible = self._atlas_annotations_layer.visible
+        if (
+            self._plane_sampling_active
+            and self._sampled_annotations_layer is not None
+        ):
+            annotations_visible = self._sampled_annotations_layer.visible
+
         self._deactivate_plane_sampling()
 
         self._atlas_data_layer.data = self._atlas.template
         self._atlas_data_layer.visible = True
         self._atlas_annotations_layer.data = self._atlas.annotation
-        self._atlas_annotations_layer.visible = True
+        self._atlas_annotations_layer.visible = annotations_visible
 
         self._reset_atlas_attributes()
 

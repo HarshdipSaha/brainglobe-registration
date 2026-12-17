@@ -420,9 +420,9 @@ def test_on_atlas_reset(registration_widget_with_example_atlas):
     assert reg_widget._sampled_reference_layer is None
     assert reg_widget._sampled_annotations_layer is None
 
-    # Original layers should be visible again
+    # The atlas is visible again; annotations keep their (hidden) state
     assert reg_widget._atlas_data_layer.visible is True
-    assert reg_widget._atlas_annotations_layer.visible is True
+    assert reg_widget._atlas_annotations_layer.visible is False
 
     assert reg_widget._atlas_data_layer.data.shape == atlas_shape
     assert reg_widget._atlas.template.shape == atlas_shape
@@ -514,6 +514,49 @@ def test_switching_to_3d_moving_image_resets_atlas_rotation(
     assert adjust_widget.adjust_atlas_pitch.value() == 0
     assert adjust_widget.adjust_atlas_yaw.value() == 0
     assert adjust_widget.adjust_atlas_roll.value() == 0
+
+
+@pytest.mark.parametrize("annotations_visible", [True, False])
+def test_rotation_keeps_annotation_visibility(
+    registration_widget_with_example_atlas, annotations_visible
+):
+    """Rotating shows the sampled annotations only if annotations were
+    visible before."""
+    reg_widget = registration_widget_with_example_atlas
+    reg_widget._atlas_annotations_layer.visible = annotations_visible
+
+    reg_widget._on_adjust_atlas_rotation(10, 10, 10)
+
+    assert reg_widget._sampled_annotations_layer.visible is annotations_visible
+
+
+@pytest.mark.parametrize("annotations_visible", [True, False])
+def test_on_atlas_reset_keeps_sampled_annotation_visibility(
+    registration_widget_with_example_atlas, annotations_visible
+):
+    """A visibility change made while rotated is kept after reset."""
+    reg_widget = registration_widget_with_example_atlas
+    reg_widget._atlas_annotations_layer.visible = not annotations_visible
+    reg_widget._on_adjust_atlas_rotation(10, 10, 10)
+    reg_widget._sampled_annotations_layer.visible = annotations_visible
+
+    reg_widget._on_atlas_reset()
+
+    assert reg_widget._atlas_annotations_layer.visible is annotations_visible
+
+
+@pytest.mark.parametrize("annotations_visible", [True, False])
+def test_on_atlas_reset_without_rotation_leaves_annotations(
+    registration_widget_with_example_atlas, annotations_visible
+):
+    """Resetting an unrotated atlas does not change annotation
+    visibility."""
+    reg_widget = registration_widget_with_example_atlas
+    reg_widget._atlas_annotations_layer.visible = annotations_visible
+
+    reg_widget._on_atlas_reset()
+
+    assert reg_widget._atlas_annotations_layer.visible is annotations_visible
 
 
 def test_on_atlas_reset_no_atlas(registration_widget, mocker):
