@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from brainglobe_atlasapi import BrainGlobeAtlas
 from brainglobe_atlasapi import config as bg_config
+from brainglobe_atlasapi.list_atlases import get_downloaded_atlases
 from tifffile import imread
 
 from brainglobe_registration.utils.file import open_parameter_file
@@ -125,16 +126,20 @@ def mock_brainglobe_user_folders(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def setup_preexisting_local_atlases():
-    """Automatically setup all tests to have three downloaded atlases
-    in the test user data."""
+    """Automatically setup all tests to have four downloaded atlases
+    in the test user data.
+
+    Uses brainglobe-atlasapi's own list of downloaded atlases, so the check
+    matches the on-disk layout of the installed version and no network
+    request is made when the atlases are already present.
+    """
     preexisting_atlases = [
-        ("example_mouse_100um", "v1.2"),
-        ("allen_mouse_25um", "v1.2"),
-        ("allen_mouse_100um", "v1.2"),
-        ("osten_mouse_100um", "v1.1"),
+        "example_mouse_100um",
+        "allen_mouse_25um",
+        "allen_mouse_100um",
+        "osten_mouse_100um",
     ]
-    for atlas_name, version in preexisting_atlases:
-        if not Path.exists(
-            Path.home() / f".brainglobe/{atlas_name}_{version}"
-        ):
+    downloaded_atlases = get_downloaded_atlases()
+    for atlas_name in preexisting_atlases:
+        if atlas_name not in downloaded_atlases:
             _ = BrainGlobeAtlas(atlas_name)
