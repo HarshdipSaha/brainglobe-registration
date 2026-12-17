@@ -286,8 +286,8 @@ class TestSampleAnnotationPlane:
 @pytest.mark.parametrize(
     "angles", [(0, 0, 0), (10, 5, 3), (30, 10, 5), (0, 45, 0), (-170, 20, 60)]
 )
-@pytest.mark.parametrize("block_rows", [1, 7, 1000])
-def test_sample_plane_blockwise_matches_whole_volume(angles, block_rows):
+@pytest.mark.parametrize("tile_size", [1, 7, 1000])
+def test_sample_plane_blockwise_matches_whole_volume(angles, tile_size):
     """Block-wise cubic sampling matches sampling the whole volume."""
     rng = np.random.default_rng(0)
     volume = rng.integers(0, 1000, (40, 30, 50)).astype(np.uint16)
@@ -312,7 +312,7 @@ def test_sample_plane_blockwise_matches_whole_volume(angles, block_rows):
             offset,
             output_shape=plane_shape,
             interpolation_order=3,
-            block_rows=block_rows,
+            tile_size=tile_size,
         )
 
         assert result.shape == plane_shape
