@@ -8,6 +8,7 @@ from brainglobe_registration.utils.plane_sampling import (
     compute_rotation_offset,
     sample_annotation_plane,
     sample_plane,
+    sample_plane_blockwise,
 )
 
 
@@ -280,3 +281,59 @@ class TestSampleAnnotationPlane:
         )
         # All values should be integers (no interpolation artifacts)
         np.testing.assert_array_equal(result, result.astype(int))
+
+
+@pytest.mark.parametrize(
+    "angles", [(0, 0, 0), (10, 5, 3), (30, 10, 5), (0, 45, 0), (-170, 20, 60)]
+)
+@pytest.mark.parametrize("block_rows", [1, 7, 1000])
+def test_sample_plane_blockwise_matches_whole_volume(angles, block_rows):
+    """Block-wise cubic sampling matches sampling the whole volume."""
+    rng = np.random.default_rng(0)
+    volume = rng.integers(0, 1000, (40, 30, 50)).astype(np.uint16)
+    inv_rotation, offset, output_shape = compute_rotation_offset(
+        *angles, volume.shape
+    )
+    plane_shape = (output_shape[1], output_shape[2])
+
+    for z_index in [0.0, 13.0, 39.0]:
+        expected = sample_plane(
+            volume.astype(np.float64),
+            z_index,
+            inv_rotation,
+            offset,
+            output_shape=plane_shape,
+            interpolation_order=3,
+        )
+        result = sample_plane_blockwise(
+            volume,
+            z_index,
+            inv_rotation,
+            offset,
+            output_shape=plane_shape,
+            interpolation_order=3,
+            block_rows=block_rows,
+        )
+
+        assert result.shape == plane_shape
+        assert result.dtype == np.float64
+        np.testing.assert_allclose(result, expected, atol=1e-2)
+
+
+def test_sample_plane_blockwise_outside_volume_is_cval():
+    """A plane entirely outside the volume is filled with cval."""
+    volume = np.ones((10, 10, 10), dtype=np.uint16)
+    inv_rotation, offset, output_shape = compute_rotation_offset(
+        0, 0, 0, volume.shape
+    )
+
+    result = sample_plane_blockwise(
+        volume,
+        50.0,
+        inv_rotation,
+        offset,
+        output_shape=(output_shape[1], output_shape[2]),
+        cval=-1.0,
+    )
+
+    assert np.all(result == -1.0)

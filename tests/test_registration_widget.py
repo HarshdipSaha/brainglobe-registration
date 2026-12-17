@@ -13,6 +13,7 @@ from brainglobe_registration.utils.logging import (
 )
 from brainglobe_registration.utils.plane_sampling import (
     sample_annotation_plane,
+    sample_plane_blockwise,
 )
 from brainglobe_registration.widgets.adjust_moving_image_view import (
     AdjustMovingImageView,
@@ -731,19 +732,27 @@ def test_on_run_button_click_2d(registration_widget, tmp_path):
     assert registration_widget.qc_widget.checkerboard_checkbox.isEnabled()
 
 
-def test_on_run_button_click_2d_uses_sampled_plane_when_active(
-    registration_widget_with_example_atlas, mocker, tmp_path
+@pytest.mark.parametrize("preview_order", [0, 1])
+def test_on_run_button_click_2d_resamples_plane_for_registration(
+    registration_widget_with_example_atlas, mocker, tmp_path, preview_order
 ):
+    """Registration re-samples the rotated plane from the atlas with cubic
+    interpolation, whatever the preview interpolation or layer contents."""
     widget = registration_widget_with_example_atlas
     widget._viewer.dims.set_current_step(0, 42)
     widget._moving_image = widget._viewer.layers[0]
     widget.output_directory = tmp_path
+    widget._on_interpolation_order_changed(preview_order)
     widget._on_adjust_atlas_rotation(15, 10, 5)
 
-    sampled_ref = np.full((32, 48), 7.0, dtype=np.float32)
-    sampled_ann = np.full((32, 48), 3, dtype=np.uint32)
-    widget._sampled_reference_layer.data = sampled_ref
-    widget._sampled_annotations_layer.data = sampled_ann
+    # Edited layers must not leak into registration
+    plane_shape = widget._sampled_reference_layer.data.shape
+    widget._sampled_reference_layer.data = np.full(
+        plane_shape, 7.0, dtype=np.float32
+    )
+    widget._sampled_annotations_layer.data = np.full(
+        plane_shape, 3, dtype=np.uint32
+    )
 
     captured = {}
 
@@ -755,8 +764,13 @@ def test_on_run_button_click_2d_uses_sampled_plane_when_active(
         filter_images=False,
     ):
         captured["atlas_image"] = atlas_image
-        captured["moving_image"] = moving_image
         return ["params"]
+
+    annotation_calls = []
+
+    def _transform_annotation_image(image, _):
+        annotation_calls.append(np.asarray(image))
+        return image
 
     mocker.patch(
         "brainglobe_registration.elastix.register.run_registration",
@@ -772,7 +786,7 @@ def test_on_run_button_click_2d_uses_sampled_plane_when_active(
     )
     mocker.patch(
         "brainglobe_registration.elastix.register.transform_annotation_image",
-        side_effect=lambda image, _: image,
+        side_effect=_transform_annotation_image,
     )
     mocker.patch(
         "brainglobe_registration.elastix.register.calculate_deformation_field",
@@ -786,8 +800,26 @@ def test_on_run_button_click_2d_uses_sampled_plane_when_active(
 
     widget.run_button.click()
 
-    np.testing.assert_array_equal(captured["atlas_image"], sampled_ref)
+    expected_atlas = sample_plane_blockwise(
+        widget._atlas.template,
+        z_index=42.0,
+        inv_rotation=widget._plane_inv_rotation,
+        offset=widget._plane_offset,
+        output_shape=plane_shape,
+        interpolation_order=3,
+    )
+    expected_atlas = np.clip(expected_atlas, 0, None).astype(np.float32)
     assert captured["atlas_image"].dtype == np.float32
+    np.testing.assert_allclose(captured["atlas_image"], expected_atlas)
+
+    expected_annotation = sample_annotation_plane(
+        widget._atlas.annotation,
+        z_index=42.0,
+        inv_rotation=widget._plane_inv_rotation,
+        offset=widget._plane_offset,
+        output_shape=plane_shape,
+    )
+    np.testing.assert_array_equal(annotation_calls[0], expected_annotation)
 
 
 def test_on_run_button_click_2d_rotated_hemispheres_match_sampled_plane(

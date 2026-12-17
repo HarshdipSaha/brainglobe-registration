@@ -235,3 +235,107 @@ def sample_annotation_plane(
         output_shape=output_shape,
         interpolation_order=0,  # NN: no label mixing
     ).astype(annotation_volume.dtype)
+
+
+def sample_plane_blockwise(
+    volume: npt.NDArray,
+    z_index: float,
+    inv_rotation: npt.NDArray,
+    offset: npt.NDArray,
+    output_shape: Tuple[int, int],
+    interpolation_order: int = 3,
+    block_rows: int = 32,
+    margin: int = 8,
+    cval: float = 0.0,
+) -> npt.NDArray:
+    """
+    Sample a 2D plane with higher-order spline interpolation, in row blocks.
+
+    For orders above 1, ``map_coordinates`` prefilters the whole input
+    volume into a float64 copy on every call, which is too slow and memory
+    hungry for large atlases. This function instead samples the output
+    plane in blocks of rows, and for each block prefilters only the part of
+    the volume it needs, plus a margin so the result matches sampling the
+    whole volume.
+
+    Parameters
+    ----------
+    volume : npt.NDArray
+        The static 3D volume to sample from. Shape (D, H, W).
+    z_index : float
+        The slice position along the viewing axis.
+    inv_rotation : npt.NDArray
+        3x3 inverse rotation matrix from compute_rotation_offset().
+    offset : npt.NDArray
+        3-element offset vector from compute_rotation_offset().
+    output_shape : tuple of (int, int)
+        (height, width) of the output 2D plane.
+    interpolation_order : int, optional
+        Spline interpolation order. Default: 3 (cubic).
+    block_rows : int, optional
+        Number of output rows sampled per block. Default: 32.
+    margin : int, optional
+        Extra voxels kept around each block's source region so the spline
+        prefilter is unaffected by the crop. Default: 8.
+    cval : float, optional
+        Value for points outside the volume. Default: 0.0.
+
+    Returns
+    -------
+    npt.NDArray
+        float64 2D array of shape output_shape.
+    """
+    out_h, out_w = output_shape
+    volume_shape = np.array(volume.shape)
+    result = np.full(output_shape, cval, dtype=np.float64)
+    x_coords = np.arange(out_w, dtype=np.float64)
+
+    for row_start in range(0, out_h, block_rows):
+        row_stop = min(row_start + block_rows, out_h)
+        grid_y, grid_x = np.meshgrid(
+            np.arange(row_start, row_stop, dtype=np.float64),
+            x_coords,
+            indexing="ij",
+        )
+        plane_coords = np.stack(
+            [np.full(grid_y.shape, z_index, dtype=np.float64), grid_y, grid_x]
+        ).reshape(3, -1)
+        source_coords = inv_rotation @ plane_coords + offset[:, None]
+
+        # Points that are clearly outside the volume keep cval
+        inside = np.all(
+            (source_coords > -1) & (source_coords < volume_shape[:, None]),
+            axis=0,
+        )
+        if not inside.any():
+            continue
+
+        coords_inside = source_coords[:, inside]
+        low = np.maximum(
+            np.floor(coords_inside.min(axis=1)).astype(int) - margin, 0
+        )
+        high = np.minimum(
+            np.ceil(coords_inside.max(axis=1)).astype(int) + margin + 1,
+            volume_shape,
+        )
+        crop = np.asarray(
+            volume[low[0] : high[0], low[1] : high[1], low[2] : high[2]],
+            dtype=np.float64,
+        )
+
+        # Boundaries of the crop that are the real edges of the volume use
+        # cval, as when sampling the whole volume. Interior crop edges are
+        # at least `margin` voxels away from every sampled point.
+        sampled = map_coordinates(
+            crop,
+            coords_inside - low[:, None],
+            order=interpolation_order,
+            mode="constant",
+            cval=cval,
+        )
+
+        block = result[row_start:row_stop].reshape(-1)
+        block[inside] = sampled
+        result[row_start:row_stop] = block.reshape(row_stop - row_start, out_w)
+
+    return result

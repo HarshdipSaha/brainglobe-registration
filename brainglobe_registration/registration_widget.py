@@ -71,6 +71,7 @@ from brainglobe_registration.utils.plane_sampling import (
     compute_rotation_offset,
     sample_annotation_plane,
     sample_plane,
+    sample_plane_blockwise,
 )
 from brainglobe_registration.utils.visuals import generate_checkerboard
 from brainglobe_registration.widgets.adjust_moving_image_view import (
@@ -87,6 +88,10 @@ from brainglobe_registration.widgets.target_selection_widget import (
 from brainglobe_registration.widgets.transform_select_view import (
     TransformSelectView,
 )
+
+# Spline order used to sample a rotated atlas plane for registration.
+# Independent of the preview interpolation chosen in the UI.
+REGISTRATION_INTERPOLATION_ORDER = 3
 
 
 class RegistrationWidget(QScrollArea):
@@ -513,11 +518,34 @@ class RegistrationWidget(QScrollArea):
             )
 
             if using_sampled_plane:
-                atlas_image = get_data_from_napari_layer(
-                    self._sampled_reference_layer
-                ).astype(np.float32)
-                annotation_image = get_data_from_napari_layer(
-                    self._sampled_annotations_layer
+                # Re-sample the plane from the atlas rather than reusing the
+                # preview layers: the preview interpolation is a display
+                # setting, and the annotation layer can be edited by hand.
+                plane_shape = (
+                    self._plane_output_shape[1],
+                    self._plane_output_shape[2],
+                )
+                atlas_image = sample_plane_blockwise(
+                    self._atlas.template,
+                    z_index=float(self._atlas_2d_slice_index),
+                    inv_rotation=self._plane_inv_rotation,
+                    offset=self._plane_offset,
+                    output_shape=plane_shape,
+                    interpolation_order=REGISTRATION_INTERPOLATION_ORDER,
+                )
+                if np.issubdtype(
+                    self._atlas.template.dtype, np.unsignedinteger
+                ):
+                    # Cubic interpolation overshoots at sharp edges; keep
+                    # intensities non-negative like the template itself.
+                    np.clip(atlas_image, 0, None, out=atlas_image)
+                atlas_image = atlas_image.astype(np.float32)
+                annotation_image = sample_annotation_plane(
+                    self._atlas.annotation,
+                    z_index=float(self._atlas_2d_slice_index),
+                    inv_rotation=self._plane_inv_rotation,
+                    offset=self._plane_offset,
+                    output_shape=plane_shape,
                 )
             else:
                 atlas_selection = (

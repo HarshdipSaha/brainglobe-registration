@@ -330,7 +330,11 @@ class AdjustMovingImageView(QWidget):
         self.interpolation_order_dropdown.currentIndexChanged.connect(
             self._on_interpolation_order_changed
         )
-        self.interpolation_label = QLabel("Interpolation:")
+        self.interpolation_label = QLabel("Preview interpolation:")
+        self.interpolation_label.setToolTip(
+            "Interpolation for the on-screen atlas plane only. Registration "
+            "always samples the atlas with cubic interpolation."
+        )
         self.layout().addRow(
             self.interpolation_label, self.interpolation_order_dropdown
         )
